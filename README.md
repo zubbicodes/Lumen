@@ -57,3 +57,7 @@ cargo run --release -- ..\Wallpapers 2560 1440
 - Lumen is an early version, tested on one Windows 11 PC with a single display.
 - It runs on top of Explorer and does not modify any system files.
 - Tray icons are still in the Windows taskbar. The down arrow in the bar shows it for a moment.
+
+## License
+
+[MIT](LICENSE)
