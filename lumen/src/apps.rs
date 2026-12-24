@@ -43,6 +43,9 @@ pub fn index() -> Vec<AppEntry> { unsafe {
 fn shell_path(key: &str) -> String { match key.split_once(':') { Some(("app", id)) => format!("shell:AppsFolder\\{id}"), Some(("path", p)) => p.into(), _ => key.into() } }
 
 pub fn launch(key: &str) { open(&shell_path(key)) }
+/// Show a file in its folder.
+pub fn reveal(p: &str) { unsafe { ShellExecuteW(None, w!("open"), w!("explorer.exe"), &hs(&format!("/select,\"{p}\"")), None, SW_SHOWNORMAL); } }
+pub fn title(h: HWND) -> String { let mut b = [0u16; 256]; let n = unsafe { GetWindowTextW(h, &mut b) }; String::from_utf16_lossy(&b[..n as usize]) }
 pub fn open(target: &str) { unsafe { ShellExecuteW(None, w!("open"), &hs(target), None, None, SW_SHOWNORMAL); } }
 
 pub fn exe_of(hwnd: HWND) -> (String, String) { unsafe {

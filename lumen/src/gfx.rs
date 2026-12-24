@@ -1,5 +1,5 @@
 //! GPU plumbing: the compositor (live glass blur), Direct2D surfaces, and drawing helpers.
-use std::{cell::RefCell, collections::HashMap};
+use std::{cell::{Cell, RefCell}, collections::HashMap};
 use windows::{
     Foundation::Size,
     Graphics::DirectX::{DirectXAlphaMode, DirectXPixelFormat},
@@ -55,6 +55,8 @@ pub struct Gfx {
     pub factory: ID2D1Factory,
     pub dw: IDWriteFactory,
     dev: CompositionGraphicsDevice,
+    /// Look chosen in settings: glass darkness multiplier and highlight colour.
+    pub tint: Cell<f32>, pub accent: Cell<u32>,
     fmts: RefCell<HashMap<(u8, u32, i32, i32), IDWriteTextFormat>>,
     round: ID2D1StrokeStyle,
     _queue: DispatcherQueueController,
@@ -79,7 +81,7 @@ impl Gfx {
         let dev = comp.cast::<ICompositorInterop>()?.CreateGraphicsDevice(&d2d)?;
         let round = factory.CreateStrokeStyle(&D2D1_STROKE_STYLE_PROPERTIES {
             startCap: D2D1_CAP_STYLE_ROUND, endCap: D2D1_CAP_STYLE_ROUND, dashCap: D2D1_CAP_STYLE_ROUND, lineJoin: D2D1_LINE_JOIN_ROUND, ..Default::default() }, None)?;
-        Ok(Gfx { comp, dc, factory, dw: DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?, dev, fmts: Default::default(), round, _queue })
+        Ok(Gfx { comp, dc, factory, dw: DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)?, dev, tint: Cell::new(1.0), accent: Cell::new(0x2F8CFF), fmts: Default::default(), round, _queue })
     } }
     /// Premultiplied BGRA pixels -> GPU bitmap.
     pub fn bitmap(&self, px: &[u8], w: u32, h: u32) -> Option<Bmp> { unsafe {
@@ -197,6 +199,7 @@ impl Panel {
         let _ = self.root.SetScale(Vector3 { x: k, y: k, z: 1.0 });
     }
     pub fn place(&self, x: f32, y: f32) { unsafe { let _ = SetWindowPos(self.hwnd, None, (x * self.s).round() as i32, (y * self.s).round() as i32, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE); } }
+    pub fn fade(&self, t: f32) { let _ = self.root.SetOpacity(t.clamp(0.0, 1.0)); }
     /// Only this part of the window takes mouse input; clicks elsewhere reach the apps below.
     pub fn set_region(&mut self, r: R) {
         if self.region == Some(r) { return; }
@@ -230,6 +233,7 @@ impl P<'_> {
         let c = self.dc.cast::<ID2D1RenderTarget>().ok()?.CreateGradientStopCollection(&st, D2D1_GAMMA_2_2, D2D1_EXTEND_MODE_CLAMP).ok()?;
         self.dc.CreateLinearGradientBrush(&D2D1_LINEAR_GRADIENT_BRUSH_PROPERTIES { startPoint: v2(a.0, a.1), endPoint: v2(b.0, b.1) }, None, &c).ok()
     } }
+    pub fn accent(&self, a: f32) -> D2D1_COLOR_F { hex(self.g.accent.get(), a) }
     pub fn clip(&self, r: R) { unsafe { self.dc.PushAxisAlignedClip(&r.d2d(), D2D1_ANTIALIAS_MODE_PER_PRIMITIVE) } }
     /// Limit drawing to a shape until `PopLayer`.
     pub fn layer(&self, g: &impl Interface) { unsafe {
@@ -279,7 +283,7 @@ impl P<'_> {
             let f = i as f32; let a = 0.055 * (1.0 - f / 16.0).powi(2);
             let q = r.inset(-0.5 - f); self.line_rr(R { y: q.y + f * 0.30, ..q }, k + 0.5 + f, 1.4, black(a));
         }
-        self.rr(r, k, hex(0x0C1220, dark));
+        self.rr(r, k, hex(0x0C1220, (dark * self.g.tint.get()).min(0.95)));
         if let Some(b) = self.grad((r.x, r.y), (r.x, r.y + r.h), &[(0.0, white(0.20)), (0.42, white(0.07)), (0.43, white(0.05)), (1.0, white(0.12))]) { self.rr_with(r, k, &b); }
         if let Some(b) = self.grad((r.x, r.y), (r.x + r.w.min(r.h * 4.0), r.y + r.h), &[(0.0, white(0.72)), (0.35, white(0.24)), (0.7, white(0.14)), (1.0, white(0.42))]) { self.line_rr_with(r.inset(0.5), k - 0.5, 1.0, &b); }
         self.line_rr(r.inset(1.5), k - 1.5, 1.0, white(0.05));

@@ -8,7 +8,7 @@ const SIZE: f32 = 214.0; const TALL: f32 = 1.32; const CAP: f32 = 0.712; const G
 const HEAD: f32 = 50.0; const DIGITS: f32 = SIZE * CAP * TALL + ROUND;
 const TOP: f32 = 72.0;
 
-pub struct Face<'a> { pub screen: (f32, f32), pub origin: (f32, f32), pub width: f32, pub time: &'a str, pub blur: Option<&'a Bmp>, pub sky: Option<&'a Sky>, pub top: Option<f32> }
+pub struct Face<'a> { pub screen: (f32, f32), pub origin: (f32, f32), pub width: f32, pub time: &'a str, pub blur: Option<&'a Bmp>, pub sky: Option<&'a Sky>, pub top: Option<f32>, pub solid: bool }
 
 fn cover(img: (f32, f32), screen: (f32, f32)) -> (f32, f32, f32) { let q = (screen.0 / img.0).max(screen.1 / img.1); (q, (screen.0 - img.0 * q) / 2.0, (screen.1 - img.1 * q) / 2.0) }
 fn cut(g: &Gfx, s: &str) -> Option<(ID2D1PathGeometry, f32)> { g.outline(s, w!("Bahnschrift"), SIZE, 480, DWRITE_FONT_STRETCH_SEMI_CONDENSED, 15.0) }
@@ -55,6 +55,7 @@ fn numerals(p: &P, f: &Face, top: f32) -> Result<()> { unsafe {
     let t = fac.CreateGeometryGroup(D2D1_FILL_MODE_WINDING, &[Some(glyphs(&h, x)?.cast()?), Some(glyphs(&m, x + hw + GAP)?.cast()?), Some(dot(0.34)?.cast()?), Some(dot(0.66)?.cast()?)])?;
     // soft shadow lifts the glass off the sky
     for i in 1..=7 { let i = i as f32; let s = fac.CreateTransformedGeometry(&t, &Matrix3x2::translation(0.0, 2.0 + i))?; p.stroke(&s, i * 2.6, black(0.022)); }
+    if f.solid { if let Some(b) = p.grad((0.0, t0), (0.0, t0 + DIGITS), &[(0.0, white(0.97)), (1.0, white(0.84))]) { dc.FillGeometry(&t, &b, None); } return Ok(()); }
     p.layer(&t);
     let wall = |zoom: f32, dy: f32, a: f32| -> Option<ID2D1BitmapBrush1> { // the wallpaper seen through the glass, bent by zoom and shift
         let b = f.blur?; let z = b.GetSize(); let (q, ox, oy) = cover((z.width, z.height), f.screen); let (cx, cy) = (f.width / 2.0, t0 + DIGITS / 2.0);
@@ -78,7 +79,7 @@ pub fn preview(a: &[String]) -> Option<()> {
     let top = sky.as_ref().and_then(|s| place(&g, s, screen));
     crate::log(&format!("preview {}: skyline={} top={top:?} in {took:?}", a[0], sky.is_some()));
     let full = crate::apps::image(file, pw, ph).and_then(|p| g.bitmap(&p.px, p.w, p.h))?; let time = a.get(5).cloned().unwrap_or_else(sys::time);
-    let px = g.offscreen(pw, ph, s, |p| { p.image_rr(&full, R::new(0.0, 0.0, screen.0, screen.1), 0.0); draw(p, &Face { screen, origin: (0.0, 0.0), width: screen.0, time: &time, blur: blur.as_ref(), sky: sky.as_ref(), top });
+    let px = g.offscreen(pw, ph, s, |p| { p.image_rr(&full, R::new(0.0, 0.0, screen.0, screen.1), 0.0); draw(p, &Face { screen, origin: (0.0, 0.0), width: screen.0, time: &time, blur: blur.as_ref(), sky: sky.as_ref(), top, solid: false });
         if let (Some(s), true) = (&sky, std::env::var_os("LUMEN_LINE").is_some()) { let (q, ox, oy) = cover((s.w, s.h), screen); for (i, y) in s.y.iter().enumerate() { p.dot((i as f32 + 0.5) * q + ox, (y + 0.5) * q + oy, 0.9, hex(0xFF2020, 1.0)); } } }).ok()?;
     std::fs::write(&a[1], px).ok()
 }

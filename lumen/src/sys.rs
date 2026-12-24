@@ -7,7 +7,7 @@ use windows::{
     Win32::{
         Devices::FunctionDiscovery::PKEY_Device_FriendlyName, Foundation::*, Globalization::*, Networking::NetworkListManager::*, Graphics::Imaging::*, Media::Audio::{Endpoints::*, *},
         NetworkManagement::IpHelper::*, Storage::FileSystem::*,
-        System::{Com::*, IO::DeviceIoControl, Power::*, Registry::*, SystemInformation::*, Threading::*, WinRT::*},
+        System::{Com::*, DataExchange::*, IO::DeviceIoControl, Memory::*, Power::*, Registry::*, SystemInformation::*, Threading::*, WinRT::*},
         UI::{Shell::*, WindowsAndMessaging::*},
     },
     core::*,
@@ -47,6 +47,21 @@ impl Sampler {
     pub fn set_volume(&self, t: f32) { if let Some(v) = &self.vol { unsafe { let _ = v.SetMasterVolumeLevelScalar(t.clamp(0.0, 1.0), std::ptr::null()); let _ = v.SetMute(false, std::ptr::null()); } } }
 }
 impl Sampler { pub fn toggle_mute(&self) { if let Some(v) = &self.vol { unsafe { let on = v.GetMute().is_ok_and(|b| b.as_bool()); let _ = v.SetMute(!on, std::ptr::null()); } } } }
+pub fn copy_text(s: &str) { unsafe {
+    let t: Vec<u16> = s.encode_utf16().chain([0]).collect(); if OpenClipboard(None).is_err() { return; }
+    let _ = EmptyClipboard();
+    if let Ok(m) = GlobalAlloc(GMEM_MOVEABLE, t.len() * 2) { let p = GlobalLock(m) as *mut u16; if !p.is_null() {
+        std::ptr::copy_nonoverlapping(t.as_ptr(), p, t.len()); let _ = GlobalUnlock(m);
+        if SetClipboardData(13, Some(HANDLE(m.0))).is_err() { let _ = GlobalFree(Some(m)); } // on success Windows owns it
+    } }
+    let _ = CloseClipboard();
+} }
+pub fn paste_text() -> String { unsafe {
+    if OpenClipboard(None).is_err() { return String::new(); }
+    let s = GetClipboardData(13).ok().and_then(|h| { let g = HGLOBAL(h.0); let p = GlobalLock(g) as *const u16; if p.is_null() { return None; }
+        let n = (0..GlobalSize(g) / 2).take_while(|&i| *p.add(i) != 0).count(); let s = String::from_utf16_lossy(std::slice::from_raw_parts(p, n)); let _ = GlobalUnlock(g); Some(s) }).unwrap_or_default();
+    let _ = CloseClipboard(); s
+} }
 /// Name of the speakers or headphones in use.
 pub fn output_name() -> Option<String> { unsafe {
     let e: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL).ok()?;

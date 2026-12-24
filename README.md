@@ -6,15 +6,17 @@ A light glass desktop for Windows 11, written in Rust. It replaces the taskbar w
 
 ## Features
 
-- **Dock**: floating glass dock with magnification, running-app dots, CPU, memory and battery rings, and pinned apps. It slides away when a window covers it.
+- **Dock**: floating glass dock with magnification, running-app dots, CPU, memory and battery rings, and pinned apps you can drag to reorder. It slides away when a window covers it.
 - **Top bar**: network, volume, battery, search and control icons. Each opens its own small panel.
 - **Show desktop**: click the thin strip in the top-right corner, and click again to bring your windows back.
 - **Glass clock**: finds the skyline in your wallpaper and stands behind it. Without a clear skyline it stays in front.
-- **App launcher**: search and open any installed app, from the search icon or `Alt+Space`.
+- **Search** (`Alt+Space` or the search icon): apps, files, sums (`15% of 240`), unit conversions (`10 km to miles`), actions (`volume 40`, `dark mode`, `lock`) and the web. Press `Ctrl+Enter` on a file to show its folder.
+- **Window previews**: rest the pointer on a dock icon to see its windows live, then click one to switch to it or close it.
+- **Settings**: dock size and zoom, glass, accent colour, clock style and more, from the moon menu.
 - **Notch** (optional, off by default): time, a week calendar and media controls.
 - **Wallpapers**: six original ones, drawn by the `wallgen` tool in this repo.
 
-Lumen uses Windows' own compositor for the live blur and sleeps when nothing changes. On the PC it was developed on, it idles at close to 0% CPU with about 45–85 MB of memory.
+Lumen uses Windows' own compositor for the live blur and sleeps when nothing changes. On the PC it was developed on, it idles at close to 0% CPU with about 45–95 MB of memory.
 
 ## Install
 
@@ -54,6 +56,8 @@ cargo run --release -- ..\Wallpapers 2560 1440
 
 ## Good to know
 
+- File search uses the index Windows already keeps, so it only finds files in indexed folders. Add more in Windows Settings, under Privacy & security > Searching Windows. Folders starting with a dot are left out.
+- Search stays on your PC. Lumen only opens your browser if you pick a web result.
 - Lumen is an early version, tested on one Windows 11 PC with a single display.
 - It runs on top of Explorer and does not modify any system files.
 - Tray icons are still in the Windows taskbar. The down arrow in the bar shows it for a moment.

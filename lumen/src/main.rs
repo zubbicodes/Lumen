@@ -1,7 +1,9 @@
 //! Lumen: a light glass desktop for Windows. Run with no arguments to start; see `--help`.
 #![windows_subsystem = "windows"]
 mod apps;
+mod calc;
 mod clock;
+mod find;
 mod gfx;
 mod shell;
 mod sky;
@@ -25,6 +27,7 @@ fn main() {
         Some("--restore-taskbar") => sys::restore_taskbar(false),
         Some("--autostart") => sys::set_autostart(a.get(1).is_none_or(|x| x != "off")),
         Some("--wallpaper") => if let Some(p) = a.get(1) { unsafe { let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); } sys::set_wallpaper(p); },
+        Some("--find") => find::probe(&a[1..].join(" ")),
         Some("--clock-preview") => { unsafe { let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED); } if clock::preview(&a[1..]).is_none() { std::process::exit(1); } }
         _ => supervise(),
     }
